@@ -1,0 +1,81 @@
+name: Build Vega APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main, master]
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: ''   # default 'tools' package no longer exists in the SDK repo
+
+      - name: Install Android platform and build tools
+        run: |
+          yes | sdkmanager --licenses > /dev/null || true
+          sdkmanager "platform-tools" "platforms;android-35" "build-tools;35.0.0"
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: 8.9
+
+      - name: Build debug APK
+        shell: bash   # bash adds pipefail, so a failed gradle run is not hidden by tee
+        run: |
+          set -o pipefail
+          # Retry only when the failure looks like a network or download problem, not a code error.
+          for attempt in 1 2 3; do
+            # Fast optimised release build first (R8 + no debug overhead); if it fails for a code reason, fall back to the debug build.
+            if gradle :app:assembleRelease --no-daemon --stacktrace --console=plain 2>&1 | tee build.log; then
+              exit 0
+            fi
+            if ! grep -qE "was not found|Could not (resolve|GET|HEAD)|timed out|Connection (reset|refused)|Premature end" build.log; then
+              echo "Release build failed, building debug instead"
+              gradle :app:assembleDebug --no-daemon --stacktrace --console=plain 2>&1 | tee build-debug.log && exit 0
+              exit 1
+            fi
+            if ! grep -qE "was not found|Could not (resolve|GET|HEAD)|timed out|Connection (reset|refused)|Premature end" build.log; then
+              exit 1
+            fi
+            echo "Download problem, retry $attempt of 3 in 30 seconds"
+            sleep 30
+          done
+          exit 1
+
+      - name: Show Kotlin errors (if any)
+        if: failure()
+        run: |
+          grep -nE "^e: |FAILED|What went wrong" -A3 build.log | head -120 || true
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: Vega-apk
+          path: app/build/outputs/apk/*/*.apk
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Upload build log and reports if the build failed
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: build-reports
+          path: |
+            build.log
+            app/build/reports
+          if-no-files-found: ignore
