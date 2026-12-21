@@ -201,7 +201,7 @@ object SoundEnhancer {
                 ch.dp?.let { dp ->
                     for (c in 0 until 2) {
                         dp.setInputGainbyChannel(c, liftDb)
-                        dp.setLimiterByChannel(c, DynamicsProcessing.Limiter(true, true, 0, 4f, 120f, 12f, p.limitDb, 0f))
+                        dp.setLimiterByChannelIndex(c, DynamicsProcessing.Limiter(true, true, 0, 4f, 120f, 12f, p.limitDb, 0f))
                     }
                     dp.enabled = true
                 }

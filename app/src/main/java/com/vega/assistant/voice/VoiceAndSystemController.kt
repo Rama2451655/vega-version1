@@ -802,7 +802,6 @@ class VoiceAndSystemController(
             val allLangs = ArrayList(
                 (listOf(languageTag) + listOf("en-IN", "te-IN", "hi-IN", "ta-IN", "kn-IN", "ml-IN", "mr-IN", "bn-IN", "gu-IN", "ur-IN")).distinct()
             )
-            putStringArrayListExtra(RecognizerIntent.EXTRA_ADDITIONAL_LANGUAGES, ArrayList(allLangs.drop(1)))
             if (android.os.Build.VERSION.SDK_INT >= 33) {
                 putExtra(RecognizerIntent.EXTRA_ENABLE_LANGUAGE_DETECTION, true)
                 putStringArrayListExtra(RecognizerIntent.EXTRA_LANGUAGE_DETECTION_ALLOWED_LANGUAGES, allLangs)
